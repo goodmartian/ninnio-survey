@@ -191,6 +191,26 @@ function questionBlock(q) {
     if (q.kind === 'single') list.setAttribute('role', 'radiogroup');
     arrange(q, q.options).forEach((o) => list.append(choice(q, o, q.kind === 'single' ? 'radio' : 'checkbox', block)));
     block.append(list);
+    if (q.options.some((o) => o.id === 'other')) {
+      // "Something else" opens a short field for their own words.
+      const own = el('input', 'other-text');
+      own.placeholder = t.otherPlaceholder;
+      own.setAttribute('aria-label', t.otherPlaceholder);
+      own.maxLength = 200;
+      own.value = state.answers[`${q.id}_other`] || '';
+      own.oninput = () => {
+        state.answers[`${q.id}_other`] = own.value.trim();
+        save();
+      };
+      own._sync = () => {
+        const a = state.answers[q.id];
+        const on = Array.isArray(a) ? a.includes('other') : a === 'other';
+        const was = !own.hidden;
+        own.hidden = !on;
+        if (on && !was && document.activeElement?.closest?.('fieldset') === block) own.focus();
+      };
+      block.append(own);
+    }
   } else if (q.kind === 'scale') {
     block.append(scaleRow(() => state.answers[q.id], (v) => { state.answers[q.id] = v; changed(block); }, null, q.q[lang]));
     const ends = el('div', 'ends');
@@ -266,7 +286,7 @@ function questionBlock(q) {
 let current;
 function changed(block, sync = true) {
   save();
-  if (sync) block.querySelectorAll('button').forEach((b) => b._sync?.());
+  if (sync) block.querySelectorAll('button, .other-text').forEach((b) => b._sync?.());
   block.classList.remove('invalid');
   current.querySelectorAll('fieldset').forEach((f) => {
     const q = STEPS[state.step].questions.find((x) => x.id === f.dataset.id);
@@ -328,7 +348,7 @@ function step() {
   screen.append(form);
   current = screen;
   render(screen);
-  screen.querySelectorAll('button').forEach((b) => b._sync?.());
+  screen.querySelectorAll('button, .other-text').forEach((b) => b._sync?.());
   changed(form, false);
 }
 
@@ -344,6 +364,9 @@ function flatten() {
     if (q.kind === 'grid') for (const [r, v] of Object.entries(a)) out[`${q.id}.${r}`] = v;
     else if (Array.isArray(a)) { if (a.length) out[q.id] = a.join('|'); }
     else out[q.id] = a;
+    const own = state.answers[`${q.id}_other`];
+    const picked = Array.isArray(a) ? a.includes('other') : a === 'other';
+    if (picked && own) out[`other.${q.id}`] = own;
   }));
   return out;
 }

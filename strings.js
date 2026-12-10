@@ -36,6 +36,7 @@ export const UI = {
     loadError: 'Could not load results. Please try again later.',
     already: 'You have already answered. Thank you!',
     again: 'Answer again',
+    otherPlaceholder: 'Tell us in a few words',
   },
   ru: {
     title: 'Ninnio · Опрос для родителей',
@@ -73,6 +74,7 @@ export const UI = {
     loadError: 'Не удалось загрузить результаты. Попробуйте позже.',
     already: 'Вы уже ответили. Спасибо!',
     again: 'Ответить ещё раз',
+    otherPlaceholder: 'Напишите в двух словах',
   },
 };
 

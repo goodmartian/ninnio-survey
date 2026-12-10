@@ -68,11 +68,15 @@ export const STEPS = [
         ],
       },
       {
-        id: 'os', kind: 'single', required: true,
-        q: { en: 'Which phone do you use?', ru: 'Какой у вас телефон?' },
+        id: 'devices', kind: 'multi', required: true, shuffle: false,
+        q: { en: 'Which devices do you have at home?', ru: 'Какие устройства есть у вас дома?' },
+        hint: { en: 'Pick all that apply, old ones too', ru: 'Можно несколько, старые тоже' },
         options: [
-          { id: 'ios', en: 'iPhone', ru: 'iPhone' },
-          { id: 'android', en: 'Android', ru: 'Android' },
+          { id: 'iphone', en: 'iPhone', ru: 'iPhone' },
+          { id: 'android', en: 'Android phone', ru: 'Телефон на Android' },
+          { id: 'ipad', en: 'iPad', ru: 'iPad' },
+          { id: 'android_tab', en: 'Android tablet', ru: 'Планшет на Android' },
+          other,
         ],
       },
     ],
@@ -97,6 +101,7 @@ export const STEPS = [
           { id: 'phones', en: 'A monitor app on two phones or a tablet', ru: 'Приложение-радионяня на двух телефонах или планшете' },
           { id: 'cam', en: 'A regular home Wi‑Fi camera', ru: 'Обычная домашняя Wi‑Fi камера' },
           { id: 'none', en: 'Nothing: open door, or the baby sleeps next to us', ru: 'Ничем: открытая дверь, или ребёнок спит рядом', fixed: true },
+          other,
           { id: 'undecided', en: 'We have not decided yet', ru: 'Ещё не решили', fixed: true },
         ],
       },
@@ -197,6 +202,7 @@ export const STEPS = [
           { id: 'lag', en: 'Delay: I hear it too late', ru: 'Задержка: услышу слишком поздно' },
           { id: 'setup', en: 'Setup is a hassle', ru: 'Сложно настроить' },
           { id: 'radiation', en: 'Radiation near the baby', ru: 'Излучение рядом с ребёнком' },
+          other,
           { id: 'nothing', en: 'Nothing really worries me', ru: 'Ничего особенно не тревожит', fixed: true },
         ],
       },
@@ -360,7 +366,7 @@ export const STEPS = [
 ];
 
 // Questions the public results page leaves out: they can hold personal text.
-export const PRIVATE = new Set(['country', 'story', 'more', 'email', 'talk']);
+export const PRIVATE = new Set(['country', 'story', 'more', 'email', 'talk', 'other']);
 
 // What the thank-you screen shows: the questions most parents care to compare.
 export const HIGHLIGHTS = ['top', 'fears', 'p_sound'];

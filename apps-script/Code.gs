@@ -8,7 +8,7 @@ const SPREADSHEET_ID = '1BGYFUqhTld5jMl5Z5wU1Cl0cTadMonamLo0E3-36Hww';
 const SHEET = 'Answers';
 const META = ['received_at', 'id', 'lang', 'source'];
 // Answers that can hold personal text: kept in the Sheet, never in public counts.
-const PRIVATE = ['country', 'story', 'more', 'email', 'talk'];
+const PRIVATE = ['country', 'story', 'more', 'email', 'talk', 'other'];
 const MAX_BODY = 20000;
 
 function sheet_() {
