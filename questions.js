@@ -1,20 +1,24 @@
 // Survey content. Every text is {en, ru}. Ids are stable: they become Sheet columns.
-// Kinds: single, multi (max), scale (1..5), grid (rows x levels), text, email, check.
+// Kinds: single, multi (max), scale (1..5), grid (rows x levels), text, email, check, note.
+// Rules we follow (Pew "Writing survey questions", the Mom Test):
+// - ask what people did, not what they would do; hypotheticals only for trade-offs;
+// - every question fits everyone who sees it: branches hide what does not apply;
+// - one idea per question, no agree/disagree statements: a choice between two real options instead;
+// - unordered options (and the two sides of a choice) are shuffled per person; "something else" stays last;
+// - the product pitch comes only after the neutral questions; personal details last.
 // Charts read the same data, so a new option shows up in results by itself.
 
-const AGREE = [
-  { id: '1', en: 'Strongly disagree', ru: 'Совсем не согласен' },
-  { id: '2', en: 'Disagree', ru: 'Скорее нет' },
-  { id: '3', en: 'Not sure', ru: 'Не знаю' },
-  { id: '4', en: 'Agree', ru: 'Скорее да' },
-  { id: '5', en: 'Strongly agree', ru: 'Полностью согласен' },
-];
+const MONITORS = ['audio', 'video', 'smart', 'phones', 'cam'];
+const born = (a) => a.age && a.age !== 'unborn';
+const usesMonitor = (a) => (a.current || []).some((x) => MONITORS.includes(x));
+const other = { id: 'other', en: 'Something else', ru: 'Другое', fixed: true };
 
 const NEED = [
   { id: 'must', en: 'Must have', ru: 'Обязательно' },
   { id: 'nice', en: 'Nice to have', ru: 'Было бы неплохо' },
   { id: 'no', en: "Don't need", ru: 'Не нужно' },
 ];
+const NOPREF = { id: 'none', en: 'No preference', ru: 'Без разницы', fixed: true };
 
 export const STEPS = [
   {
@@ -29,16 +33,16 @@ export const STEPS = [
         options: [
           { id: 'mom', en: 'Mom', ru: 'Мама' },
           { id: 'dad', en: 'Dad', ru: 'Папа' },
-          { id: 'expecting', en: 'Expecting a baby', ru: 'Ждём малыша' },
           { id: 'grand', en: 'Grandparent', ru: 'Бабушка или дедушка' },
-          { id: 'carer', en: 'Nanny or other carer', ru: 'Няня или другой взрослый' },
+          { id: 'carer', en: 'Nanny or other carer', ru: 'Няня' },
+          other,
         ],
       },
       {
         id: 'age', kind: 'single', ordered: true, required: true,
-        q: { en: 'How old is your youngest?', ru: 'Сколько лет младшему ребёнку?' },
+        q: { en: 'How old is your youngest child?', ru: 'Сколько лет вашему младшему ребёнку?' },
         options: [
-          { id: 'unborn', en: 'Not born yet', ru: 'Ещё не родился' },
+          { id: 'unborn', en: 'We are expecting', ru: 'Мы ждём малыша' },
           { id: 'm0_3', en: '0–3 months', ru: '0–3 месяца' },
           { id: 'm3_12', en: '3–12 months', ru: '3–12 месяцев' },
           { id: 'y1_2', en: '1–2 years', ru: '1–2 года' },
@@ -47,7 +51,7 @@ export const STEPS = [
         ],
       },
       {
-        id: 'first', kind: 'single',
+        id: 'first', kind: 'single', ordered: true,
         q: { en: 'Is this your first child?', ru: 'Это ваш первый ребёнок?' },
         options: [
           { id: 'yes', en: 'Yes', ru: 'Да' },
@@ -55,169 +59,160 @@ export const STEPS = [
         ],
       },
       {
-        id: 'sleep', kind: 'single',
-        q: { en: 'Where does your baby sleep at night?', ru: 'Где ребёнок спит ночью?' },
+        id: 'adults', kind: 'single', show: born,
+        q: { en: 'Who gets up to the baby at night?', ru: 'Кто встаёт к ребёнку ночью?' },
         options: [
-          { id: 'own', en: 'In their own room', ru: 'В своей комнате' },
-          { id: 'ours', en: 'In our room, own crib', ru: 'В нашей комнате, в кроватке' },
-          { id: 'bed', en: 'In our bed', ru: 'С нами в кровати' },
-          { id: 'mix', en: 'It changes', ru: 'По-разному' },
+          { id: '1', en: 'Mostly one of us', ru: 'В основном кто-то один' },
+          { id: '2', en: 'Two of us take turns', ru: 'Двое по очереди' },
+          { id: '3', en: 'Others help too: grandparent, nanny', ru: 'Помогают ещё: бабушка, няня' },
         ],
       },
       {
         id: 'os', kind: 'single', required: true,
-        q: { en: 'Your phone is…', ru: 'Ваш телефон…' },
+        q: { en: 'Which phone do you use?', ru: 'Какой у вас телефон?' },
         options: [
           { id: 'ios', en: 'iPhone', ru: 'iPhone' },
           { id: 'android', en: 'Android', ru: 'Android' },
-          { id: 'both', en: 'We have both at home', ru: 'Дома есть оба' },
         ],
-      },
-      {
-        id: 'adults', kind: 'single',
-        q: { en: 'How many adults listen to the monitor?', ru: 'Сколько взрослых слушают радионяню?' },
-        options: [
-          { id: '1', en: 'Just me', ru: 'Только я' },
-          { id: '2', en: 'Two of us', ru: 'Двое' },
-          { id: '3', en: 'Three or more', ru: 'Трое и больше' },
-        ],
-      },
-      {
-        id: 'country', kind: 'text', short: true,
-        q: { en: 'Which country do you live in?', ru: 'В какой стране вы живёте?' },
-        placeholder: { en: 'e.g. Germany', ru: 'например, Грузия' },
       },
     ],
   },
   {
-    id: 'now',
-    art: 'monitor',
-    title: { en: 'Your monitor today', ru: 'Ваша радионяня сейчас' },
-    lead: { en: 'What you use now, even if it is just an open door.', ru: 'Чем пользуетесь сейчас, даже если это просто открытая дверь.' },
+    id: 'nights',
+    art: 'moon',
+    title: { en: 'Your nights', ru: 'Ваши ночи' },
+    lead: { en: 'How it really goes, even if you use nothing at all.', ru: 'Как всё происходит на самом деле, даже если вы ничем не пользуетесь.' },
     questions: [
       {
         id: 'current', kind: 'multi', required: true,
-        q: { en: 'What do you use to hear your baby?', ru: 'Как вы слышите ребёнка?' },
-        hint: { en: 'Pick all that apply', ru: 'Можно несколько' },
+        q: {
+          en: 'How do you hear your baby when you are in another room?',
+          ru: 'Как вы слышите ребёнка, когда вы в другой комнате?',
+        },
+        hint: { en: 'Pick all that apply. Expecting? Pick what you plan.', ru: 'Можно несколько. Ждёте малыша? Выберите, что планируете.' },
         options: [
-          { id: 'audio', en: 'Audio monitor (two units)', ru: 'Аудио-радионяня (два блока)' },
+          { id: 'audio', en: 'Audio baby monitor', ru: 'Аудио-радионяня' },
           { id: 'video', en: 'Video monitor with its own screen', ru: 'Видеоняня со своим экраном' },
-          { id: 'smart', en: 'Smart monitor with an app (Nanit, Owlet, Miku…)', ru: 'Умная камера с приложением (Nanit, Owlet, Miku…)' },
-          { id: 'phones', en: 'An app on two phones or a tablet', ru: 'Приложение на двух телефонах или планшете' },
-          { id: 'cam', en: 'A home Wi‑Fi camera', ru: 'Домашняя Wi‑Fi камера' },
-          { id: 'none', en: 'Nothing: I keep the door open', ru: 'Ничего: оставляю дверь открытой' },
+          { id: 'smart', en: 'Smart monitor with an app (Nanit, Owlet…)', ru: 'Умная камера с приложением (Nanit, Owlet…)' },
+          { id: 'phones', en: 'A monitor app on two phones or a tablet', ru: 'Приложение-радионяня на двух телефонах или планшете' },
+          { id: 'cam', en: 'A regular home Wi‑Fi camera', ru: 'Обычная домашняя Wi‑Fi камера' },
+          { id: 'none', en: 'Nothing: open door, or the baby sleeps next to us', ru: 'Ничем: открытая дверь, или ребёнок спит рядом', fixed: true },
+          { id: 'undecided', en: 'We have not decided yet', ru: 'Ещё не решили', fixed: true },
         ],
       },
       {
-        id: 'happy', kind: 'scale', show: (a) => a.current && !(a.current.length === 1 && a.current[0] === 'none'),
-        q: { en: 'How happy are you with it?', ru: 'Насколько вы довольны?' },
-        ends: [{ en: 'Not at all', ru: 'Совсем нет' }, { en: 'Love it', ru: 'Очень' }],
-      },
-      {
-        id: 'quit', kind: 'single',
-        q: { en: 'Have you ever stopped using a monitor or monitor app?', ru: 'Бросали ли вы радионяню или приложение-радионяню?' },
-        options: [
-          { id: 'app', en: 'Yes, an app', ru: 'Да, приложение' },
-          { id: 'device', en: 'Yes, a device', ru: 'Да, устройство' },
-          { id: 'no', en: 'No', ru: 'Нет' },
-        ],
-      },
-      {
-        id: 'why_quit', kind: 'multi', show: (a) => a.quit === 'app' || a.quit === 'device',
-        q: { en: 'Why did you stop?', ru: 'Почему бросили?' },
+        id: 'when', kind: 'multi', show: born,
+        q: { en: 'When are you out of earshot of your sleeping baby?', ru: 'Когда вы не слышите спящего ребёнка?' },
         hint: { en: 'Pick all that apply', ru: 'Можно несколько' },
         options: [
-          { id: 'drop', en: 'The connection kept dropping', ru: 'Постоянно пропадала связь' },
-          { id: 'false', en: 'Too many false alarms', ru: 'Слишком много ложных тревог' },
-          { id: 'missed', en: 'It missed a cry', ru: 'Пропустила плач' },
-          { id: 'battery', en: 'Drained the battery', ru: 'Сажала батарею' },
-          { id: 'lag', en: 'Sound came late', ru: 'Звук приходил с задержкой' },
-          { id: 'price', en: 'Too expensive', ru: 'Слишком дорого' },
-          { id: 'setup', en: 'Hard to set up', ru: 'Сложно настроить' },
-          { id: 'privacy', en: 'Privacy worries', ru: 'Беспокоила приватность' },
-          { id: 'outgrew', en: 'We did not need it anymore', ru: 'Стало не нужно' },
+          { id: 'night', en: 'At night: we sleep in another room', ru: 'Ночью: мы спим в другой комнате' },
+          { id: 'evening', en: 'In the evening, after bedtime', ru: 'Вечером, после укладывания' },
+          { id: 'naps', en: 'During daytime naps', ru: 'Во время дневного сна' },
+          { id: 'yard', en: 'Outside: yard, balcony, a neighbour', ru: 'Снаружи: двор, балкон, соседи' },
+          { id: 'travel', en: 'Away: hotels, grandparents', ru: 'В гостях: отель, бабушка' },
+          { id: 'never', en: 'Hardly ever: the baby is always near me', ru: 'Почти никогда: ребёнок всегда рядом', fixed: true },
         ],
       },
-      {
-        id: 'when', kind: 'multi',
-        q: { en: 'When do you need a monitor?', ru: 'Когда вам нужна радионяня?' },
-        hint: { en: 'Pick all that apply', ru: 'Можно несколько' },
-        options: [
-          { id: 'night', en: 'Night sleep', ru: 'Ночной сон' },
-          { id: 'naps', en: 'Daytime naps', ru: 'Дневной сон' },
-          { id: 'yard', en: 'When I am outside: yard, balcony, neighbour', ru: 'Когда я вне квартиры: двор, балкон, соседи' },
-          { id: 'travel', en: 'Travel: hotels, grandparents', ru: 'В поездках: отель, бабушка' },
-        ],
-      },
-      {
-        id: 'nursery', kind: 'single',
-        q: { en: 'For a phone‑to‑phone monitor, what would stay in the nursery?', ru: 'Если радионяня из двух телефонов, что останется в детской?' },
-        options: [
-          { id: 'old', en: 'An old phone', ru: 'Старый телефон' },
-          { id: 'tablet', en: 'A tablet', ru: 'Планшет' },
-          { id: 'main', en: "One of our main phones", ru: 'Один из наших основных телефонов' },
-          { id: 'buy', en: "I'd buy a cheap one", ru: 'Куплю недорогой' },
-          { id: 'none', en: 'We have nothing spare', ru: 'Лишнего ничего нет' },
-        ],
-      },
-    ],
-  },
-  {
-    id: 'fears',
-    art: 'moon',
-    title: { en: 'What keeps you up', ru: 'Что не даёт спать' },
-    lead: { en: 'The worries are what we design around.', ru: 'Мы проектируем вокруг этих тревог.' },
-    questions: [
       {
         id: 'anxious', kind: 'scale', required: true,
         q: { en: 'How anxious do you feel about your baby at night?', ru: 'Насколько вы тревожитесь за ребёнка ночью?' },
         ends: [{ en: 'Calm', ru: 'Спокойно' }, { en: 'Very anxious', ru: 'Очень' }],
       },
       {
-        id: 'fears', kind: 'multi', max: 3, required: true,
-        q: { en: 'What worries you most about a baby monitor?', ru: 'Что больше всего тревожит в радионяне?' },
-        hint: { en: 'Up to 3', ru: 'До трёх' },
+        id: 'quit', kind: 'single', show: born,
+        q: { en: 'Have you ever stopped using a baby monitor or monitor app?', ru: 'Бывало, что вы перестали пользоваться радионяней или приложением?' },
         options: [
-          { id: 'miss', en: 'Missing a cry', ru: 'Пропустить плач' },
-          { id: 'drop', en: 'The link drops and I am not told', ru: 'Связь пропадает, а я не знаю' },
-          { id: 'false', en: 'Waking up for every sigh', ru: 'Просыпаться от каждого вздоха' },
-          { id: 'battery', en: 'Battery dies overnight', ru: 'Батарея садится за ночь' },
-          { id: 'privacy', en: 'Sound or video going to the cloud, hacks', ru: 'Звук или видео уходят в облако, взлом' },
-          { id: 'lag', en: 'Delay: I hear it too late', ru: 'Задержка: слышу слишком поздно' },
-          { id: 'setup', en: 'Setup is a hassle', ru: 'Сложно настроить' },
-          { id: 'radiation', en: 'Radiation near the baby', ru: 'Излучение рядом с ребёнком' },
-          { id: 'blind', en: 'Not knowing how the night went', ru: 'Не знать, как прошла ночь' },
+          { id: 'app', en: 'Yes, an app', ru: 'Да, приложением' },
+          { id: 'device', en: 'Yes, a device', ru: 'Да, устройством' },
+          { id: 'no', en: 'No', ru: 'Нет', fixed: true },
+        ],
+      },
+      {
+        id: 'why_quit', kind: 'multi', show: (a) => a.quit === 'app' || a.quit === 'device',
+        q: { en: 'Why did you stop?', ru: 'Почему перестали?' },
+        hint: { en: 'Pick all that apply', ru: 'Можно несколько' },
+        options: [
+          { id: 'drop', en: 'The connection kept dropping', ru: 'Постоянно пропадала связь' },
+          { id: 'false', en: 'Too many false alarms', ru: 'Слишком много ложных тревог' },
+          { id: 'missed', en: 'It missed a cry', ru: 'Пропустила плач' },
+          { id: 'battery', en: 'It drained the battery', ru: 'Сажала батарею' },
+          { id: 'lag', en: 'The sound came late', ru: 'Звук приходил с задержкой' },
+          { id: 'price', en: 'Too expensive', ru: 'Слишком дорого' },
+          { id: 'setup', en: 'Hard to set up', ru: 'Сложно настроить' },
+          { id: 'privacy', en: 'Privacy worries', ru: 'Беспокоила приватность' },
+          { id: 'outgrew', en: 'We did not need it anymore', ru: 'Стало не нужно' },
+          other,
+        ],
+      },
+    ],
+  },
+  {
+    id: 'monitor',
+    art: 'monitor',
+    show: usesMonitor,
+    title: { en: 'Your monitor', ru: 'Ваша радионяня' },
+    lead: { en: 'About the monitor you use now.', ru: 'О радионяне, которой вы пользуетесь сейчас.' },
+    questions: [
+      {
+        id: 'happy', kind: 'scale', required: true,
+        q: { en: 'How well does it work for you?', ru: 'Насколько хорошо она вам подходит?' },
+        ends: [{ en: 'Badly', ru: 'Плохо' }, { en: 'Perfectly', ru: 'Отлично' }],
+      },
+      {
+        id: 'issues', kind: 'multi', required: true,
+        q: { en: 'Which of these happened in the last month?', ru: 'Что из этого случалось за последний месяц?' },
+        hint: { en: 'Pick all that apply', ru: 'Можно несколько' },
+        options: [
+          { id: 'drop', en: 'The connection dropped', ru: 'Пропадала связь' },
+          { id: 'false', en: 'It woke me up for nothing', ru: 'Будила зря' },
+          { id: 'late', en: 'I heard the baby late, or not through it', ru: 'Я услышал(а) ребёнка поздно или не через неё' },
+          { id: 'battery', en: 'A battery died', ru: 'Села батарея' },
+          { id: 'static', en: 'Noise or static kept me awake', ru: 'Шум или треск не давал спать' },
+          { id: 'none', en: 'None of these', ru: 'Ничего из этого', fixed: true },
         ],
       },
       {
         id: 'story', kind: 'text',
-        q: { en: 'Has a monitor ever let you down? What happened?', ru: 'Подводила ли вас радионяня? Что случилось?' },
+        q: { en: 'Tell us about the last time it let you down. What happened?', ru: 'Расскажите, когда она подвела вас в последний раз. Что случилось?' },
         placeholder: { en: 'Optional, but the most useful answer for us', ru: 'Необязательно, но для нас это самый ценный ответ' },
       },
     ],
   },
   {
-    id: 'features',
+    id: 'matters',
     art: 'heart',
     title: { en: 'What matters', ru: 'Что важно' },
     lead: { en: 'Be strict: everything sounds nice, but what would you really miss?', ru: 'Будьте строги: всё звучит неплохо, но без чего правда не обойтись?' },
     questions: [
       {
+        id: 'fears', kind: 'multi', max: 3, required: true,
+        q: { en: 'What worries you most about relying on a baby monitor?', ru: 'Что больше всего тревожит, если полагаться на радионяню?' },
+        hint: { en: 'Up to 3', ru: 'До трёх' },
+        options: [
+          { id: 'miss', en: 'Missing a cry', ru: 'Пропустить плач' },
+          { id: 'drop', en: 'The link drops and I am not told', ru: 'Связь пропала, а я не знаю' },
+          { id: 'false', en: 'Waking up for every sigh', ru: 'Просыпаться от каждого вздоха' },
+          { id: 'battery', en: 'The battery dies overnight', ru: 'Батарея сядет за ночь' },
+          { id: 'privacy', en: 'Strangers could see or hear my baby', ru: 'Чужие могут увидеть или услышать ребёнка' },
+          { id: 'lag', en: 'Delay: I hear it too late', ru: 'Задержка: услышу слишком поздно' },
+          { id: 'setup', en: 'Setup is a hassle', ru: 'Сложно настроить' },
+          { id: 'radiation', en: 'Radiation near the baby', ru: 'Излучение рядом с ребёнком' },
+          { id: 'nothing', en: 'Nothing really worries me', ru: 'Ничего особенно не тревожит', fixed: true },
+        ],
+      },
+      {
         id: 'need', kind: 'grid', levels: NEED, required: true,
         q: { en: 'How much do you need…', ru: 'Насколько вам нужно…' },
         rows: [
           { id: 'cry', en: 'An alert only when the baby really cries', ru: 'Сигнал, только когда ребёнок правда плачет' },
-          { id: 'silent', en: 'A loud alarm even in silent mode', ru: 'Громкий сигнал даже в беззвучном режиме' },
-          { id: 'drop', en: 'A warning when the link drops', ru: 'Предупреждение, если связь пропала' },
-          { id: 'offline', en: 'Works on home Wi‑Fi with no internet', ru: 'Работает по домашнему Wi‑Fi без интернета' },
-          { id: 'away', en: 'Works when I am away, over mobile data', ru: 'Работает, когда я не дома, через мобильный интернет' },
+          { id: 'silent', en: 'An alarm that rings even in silent mode', ru: 'Сигнал, который звонит даже в беззвучном режиме' },
+          { id: 'drop', en: 'A warning when the link drops', ru: 'Предупреждение, если пропала связь' },
           { id: 'listen', en: 'Listen live', ru: 'Слушать в реальном времени' },
           { id: 'video', en: 'Video', ru: 'Видео' },
           { id: 'talk', en: 'Talk to the baby', ru: 'Говорить с ребёнком' },
-          { id: 'sounds', en: 'Lullabies and white noise on the baby phone', ru: 'Колыбельные и белый шум на телефоне в детской' },
+          { id: 'sounds', en: 'Lullabies and white noise', ru: 'Колыбельные и белый шум' },
           { id: 'history', en: 'Night history: when and how long the baby cried', ru: 'История ночи: когда и сколько плакал' },
-          { id: 'two', en: 'Both parents get alerts', ru: 'Сигнал получают оба родителя' },
-          { id: 'noacc', en: 'No sign‑up needed', ru: 'Без регистрации' },
+          { id: 'two', en: 'Alerts on two parents’ phones', ru: 'Сигнал на телефоны обоих родителей' },
         ],
       },
       {
@@ -225,7 +220,7 @@ export const STEPS = [
         q: { en: 'If you could keep only one, which would it be?', ru: 'Если оставить что-то одно, что выберете?' },
         options: [
           { id: 'cry', en: 'Cry alert', ru: 'Сигнал о плаче' },
-          { id: 'drop', en: 'Knowing for sure the link is alive', ru: 'Точно знать, что связь есть' },
+          { id: 'drop', en: 'Knowing for sure the link works', ru: 'Точно знать, что связь работает' },
           { id: 'listen', en: 'Listen live', ru: 'Слушать в реальном времени' },
           { id: 'video', en: 'Video', ru: 'Видео' },
           { id: 'talk', en: 'Talk to the baby', ru: 'Говорить с ребёнком' },
@@ -233,42 +228,57 @@ export const STEPS = [
           { id: 'history', en: 'Night history', ru: 'История ночи' },
         ],
       },
-      {
-        id: 'camera', kind: 'single',
-        q: { en: 'When do you want to see video?', ru: 'Когда вам нужно видео?' },
-        options: [
-          { id: 'all', en: 'All night on a screen', ru: 'Всю ночь на экране' },
-          { id: 'check', en: 'Only when I check or the baby cries', ru: 'Только когда проверяю или ребёнок плачет' },
-          { id: 'never', en: 'I do not need video', ru: 'Видео не нужно' },
-        ],
-      },
-      {
-        id: 'nocloud', kind: 'single',
-        q: { en: 'If all sound stayed inside your home, never in the cloud, would you be…', ru: 'Если весь звук остаётся дома и не уходит в облако, вы бы…' },
-        options: [
-          { id: 'much', en: 'Much more likely to try it', ru: 'Гораздо охотнее попробовали' },
-          { id: 'bit', en: 'A bit more likely', ru: 'Чуть охотнее' },
-          { id: 'same', en: 'It makes no difference', ru: 'Без разницы' },
-        ],
-      },
     ],
   },
   {
-    id: 'take',
+    id: 'closer',
     art: 'scales',
-    title: { en: 'Your take', ru: 'Ваше мнение' },
-    lead: { en: 'Things other parents told us. Do you agree?', ru: 'Так говорили другие родители. Вы согласны?' },
+    title: { en: 'Which is closer to you?', ru: 'Что вам ближе?' },
+    lead: { en: 'There are no right answers. Pick the side you lean to.', ru: 'Правильных ответов нет. Выберите, к чему склоняетесь.' },
     questions: [
       {
-        id: 'agree', kind: 'grid', levels: AGREE, compact: true, required: true,
-        q: { en: 'How much do you agree?', ru: 'Насколько вы согласны?' },
-        rows: [
-          { id: 'spare', en: 'I would rather use a spare phone than buy another gadget.', ru: 'Лучше использовать старый телефон, чем покупать ещё одно устройство.' },
-          { id: 'trust', en: 'I only trust a monitor that tells me when the connection is lost.', ru: 'Доверяю только радионяне, которая сообщает о потере связи.' },
-          { id: 'local', en: "Sound from my baby's room should never leave my home.", ru: 'Звук из детской не должен покидать мой дом.' },
-          { id: 'quiet', en: 'I want silence until my baby really needs me, not a constant stream.', ru: 'Хочу тишину, пока я правда не нужен, а не постоянный звук.' },
-          { id: 'simple', en: 'A simple "baby is asleep" screen helps me more than detailed sleep charts.', ru: 'Простой экран «малыш спит» помогает больше, чем подробные графики сна.' },
-          { id: 'second', en: 'A second parent should not cost extra.', ru: 'Второй родитель не должен стоить дополнительно.' },
+        id: 'p_sound', kind: 'single',
+        q: { en: 'At night I would rather…', ru: 'Ночью мне лучше…' },
+        options: [
+          { id: 'stream', en: 'Hear every sound from the nursery', ru: 'Слышать каждый звук из детской' },
+          { id: 'quiet', en: 'Have silence until the baby really cries', ru: 'Тишина, пока ребёнок правда не заплачет' },
+          NOPREF,
+        ],
+      },
+      {
+        id: 'p_video', kind: 'single', shuffle: false,
+        q: { en: 'Video, for me, is…', ru: 'Видео для меня…' },
+        options: [
+          { id: 'all', en: 'On a screen all night', ru: 'На экране всю ночь' },
+          { id: 'check', en: 'Only when I check or the baby cries', ru: 'Только когда проверяю или ребёнок плачет' },
+          { id: 'never', en: 'Not needed', ru: 'Не нужно', fixed: true },
+        ],
+      },
+      {
+        id: 'p_net', kind: 'single',
+        q: { en: 'Which matters more?', ru: 'Что важнее?' },
+        options: [
+          { id: 'away', en: 'It works when I am away from home, through the internet', ru: 'Работает, когда я не дома, через интернет' },
+          { id: 'home', en: 'Sound never leaves my home: works on home Wi‑Fi only', ru: 'Звук не покидает дом: работает только по домашнему Wi‑Fi' },
+          NOPREF,
+        ],
+      },
+      {
+        id: 'p_screen', kind: 'single',
+        q: { en: 'In the morning I would rather see…', ru: 'Утром мне лучше видеть…' },
+        options: [
+          { id: 'simple', en: 'A short line: “slept well, cried twice”', ru: 'Короткую строку: «спал хорошо, плакал дважды»' },
+          { id: 'charts', en: 'Detailed sleep charts and stats', ru: 'Подробные графики и статистику сна' },
+          NOPREF,
+        ],
+      },
+      {
+        id: 'p_device', kind: 'single',
+        q: { en: 'For the nursery I would rather…', ru: 'Для детской мне лучше…' },
+        options: [
+          { id: 'spare', en: 'Use a spare phone or tablet we already have', ru: 'Использовать старый телефон или планшет, который уже есть' },
+          { id: 'device', en: 'Buy a dedicated monitor', ru: 'Купить отдельную радионяню' },
+          NOPREF,
         ],
       },
     ],
@@ -276,38 +286,47 @@ export const STEPS = [
   {
     id: 'pay',
     art: 'jar',
-    title: { en: 'Fair price', ru: 'Честная цена' },
-    lead: {
-      en: 'Ninnio turns two phones into a baby monitor. It hears a real cry on the phone itself, rings even in silent mode and warns you if the link drops.',
-      ru: 'Ninnio превращает два телефона в радионяню. Плач распознаётся прямо на телефоне, сигнал звонит даже в беззвучном режиме, а при потере связи вы узнаете сразу.',
-    },
+    title: { en: 'Money', ru: 'Деньги' },
+    lead: { en: 'Two quick questions about money, and one about us.', ru: 'Два коротких вопроса про деньги и один про нас.' },
     questions: [
       {
-        id: 'plan', kind: 'single', required: true,
-        q: { en: 'If you paid for it, which would you choose?', ru: 'Если бы вы платили, что бы выбрали?' },
-        hint: { en: 'Prices in your local currency would be similar', ru: 'В вашей валюте цена была бы похожей' },
+        id: 'paid', kind: 'multi', required: true,
+        q: { en: 'What have you paid for since your baby arrived (or for the arrival)?', ru: 'За что вы уже платили с появлением ребёнка (или готовясь к нему)?' },
+        hint: { en: 'Pick all that apply', ru: 'Можно несколько' },
+        options: [
+          { id: 'device', en: 'A baby monitor device', ru: 'Радионяню-устройство' },
+          { id: 'monitor_sub', en: 'A subscription for a monitor (Nanit, Owlet…)', ru: 'Подписку к радионяне (Nanit, Owlet…)' },
+          { id: 'monitor_app', en: 'A baby monitor app', ru: 'Приложение-радионяню' },
+          { id: 'other_app', en: 'Another baby app: sleep, feeding, sounds', ru: 'Другое детское приложение: сон, кормление, звуки' },
+          { id: 'none', en: 'None of these', ru: 'Ничего из этого', fixed: true },
+        ],
+      },
+      {
+        id: 'pitch', kind: 'note',
+        q: {
+          en: 'Ninnio turns two phones into a baby monitor. It hears a real cry on the phone itself, rings even in silent mode and warns you if the link drops.',
+          ru: 'Ninnio превращает два телефона в радионяню. Плач распознаётся прямо на телефоне, сигнал звонит даже в беззвучном режиме, а при потере связи вы узнаете сразу.',
+        },
+      },
+      {
+        id: 'plan', kind: 'single', required: true, shuffle: false,
+        q: { en: 'If Ninnio had a paid version, which would you pick?', ru: 'Если у Ninnio будет платная версия, что вы выберете?' },
+        hint: { en: 'Prices in your currency would be similar', ru: 'В вашей валюте цена была бы похожей' },
         options: [
           { id: 'month', en: '$4.99 a month', ru: '$4.99 в месяц' },
           { id: 'year', en: '$39.99 a year', ru: '$39.99 в год' },
           { id: 'life', en: '$69.99 once, forever', ru: '$69.99 один раз, навсегда' },
-          { id: 'free', en: 'I would only use a free version', ru: 'Только бесплатная версия' },
+          { id: 'free', en: 'Only the free version', ru: 'Только бесплатную версию' },
         ],
       },
       {
-        id: 'fair', kind: 'single', ordered: true,
-        q: { en: 'What would feel fair for a whole year of Ninnio?', ru: 'Какая цена за год Ninnio кажется честной?' },
+        id: 'try', kind: 'single', required: true, shuffle: false,
+        q: { en: 'Would you like to try Ninnio when it is ready?', ru: 'Хотите попробовать Ninnio, когда он будет готов?' },
         options: [
-          { id: '0', en: 'Nothing', ru: 'Ноль' },
-          { id: 'lt10', en: 'Under $10', ru: 'До $10' },
-          { id: '10_24', en: '$10–24', ru: '$10–24' },
-          { id: '25_49', en: '$25–49', ru: '$25–49' },
-          { id: '50', en: '$50 or more', ru: '$50 и больше' },
+          { id: 'yes', en: 'Yes, invite me', ru: 'Да, пригласите меня' },
+          { id: 'maybe', en: 'Maybe later', ru: 'Может быть, позже' },
+          { id: 'no', en: 'No, it is not for me', ru: 'Нет, это не для меня' },
         ],
-      },
-      {
-        id: 'try', kind: 'scale', required: true,
-        q: { en: 'How likely are you to try Ninnio?', ru: 'Насколько вероятно, что вы попробуете Ninnio?' },
-        ends: [{ en: 'Unlikely', ru: 'Вряд ли' }, { en: 'Very likely', ru: 'Точно' }],
       },
     ],
   },
@@ -315,21 +334,26 @@ export const STEPS = [
     id: 'last',
     art: 'letter',
     title: { en: 'Last thing', ru: 'И последнее' },
-    lead: { en: 'Both are optional.', ru: 'Оба поля необязательны.' },
+    lead: { en: 'All optional.', ru: 'Всё необязательно.' },
     questions: [
       {
-        id: 'more', kind: 'text',
-        q: { en: 'Anything else we should know?', ru: 'Что ещё нам стоит знать?' },
-        placeholder: { en: 'Ideas, wishes, a monitor you love…', ru: 'Идеи, пожелания, радионяня, которую вы любите…' },
-      },
-      {
-        id: 'email', kind: 'email',
-        q: { en: 'Email, if you want early access', ru: 'Email, если хотите ранний доступ' },
+        id: 'email', kind: 'email', show: (a) => a.try === 'yes' || a.try === 'maybe',
+        q: { en: 'Your email for the invite', ru: 'Email для приглашения' },
         placeholder: { en: 'you@example.com', ru: 'you@example.com' },
       },
       {
         id: 'talk', kind: 'check', show: (a) => !!a.email,
         q: { en: 'I am happy to chat for 20 minutes about it', ru: 'Готов(а) поговорить 20 минут' },
+      },
+      {
+        id: 'country', kind: 'text', short: true,
+        q: { en: 'Which country do you live in?', ru: 'В какой стране вы живёте?' },
+        placeholder: { en: 'e.g. Germany', ru: 'например, Грузия' },
+      },
+      {
+        id: 'more', kind: 'text',
+        q: { en: 'Anything else we should know?', ru: 'Что ещё нам стоит знать?' },
+        placeholder: { en: 'Ideas, wishes, a monitor you love…', ru: 'Идеи, пожелания, радионяня, которую вы любите…' },
       },
     ],
   },
@@ -339,4 +363,4 @@ export const STEPS = [
 export const PRIVATE = new Set(['country', 'story', 'more', 'email', 'talk']);
 
 // What the thank-you screen shows: the questions most parents care to compare.
-export const HIGHLIGHTS = ['top', 'fears', 'plan'];
+export const HIGHLIGHTS = ['top', 'fears', 'p_sound'];

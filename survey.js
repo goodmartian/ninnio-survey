@@ -8,7 +8,7 @@ const lang = pickLang();
 const t = UI[lang];
 const params = new URLSearchParams(location.search);
 const DEMO = params.has('demo');
-const KEY = 'ninnio.survey.v1';
+const KEY = 'ninnio.survey.v2';
 const app = document.getElementById('app');
 
 document.documentElement.lang = lang;
@@ -90,6 +90,30 @@ function intro() {
 
 // ---------- questions ----------
 const visible = (q) => !q.show || q.show(state.answers);
+const stepVisible = (i) => !STEPS[i].show || STEPS[i].show(state.answers);
+const shownSteps = () => STEPS.map((_, i) => i).filter(stepVisible);
+function nextStep(from, dir) {
+  let i = from + dir;
+  while (i >= 0 && i < STEPS.length && !stepVisible(i)) i += dir;
+  return i;
+}
+
+// Same order for one person on every visit, different between people.
+function seeded(text) {
+  let h = 2166136261;
+  for (const c of text) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+  return () => ((h = Math.imul(h ^ (h >>> 15), 2246822507) >>> 0) / 4294967296);
+}
+function arrange(q, items) {
+  if (q.ordered || q.shuffle === false) return items;
+  const rnd = seeded(state.id + q.id);
+  const free = items.filter((o) => !o.fixed);
+  for (let i = free.length - 1; i > 0; i--) {
+    const j = Math.floor(rnd() * (i + 1));
+    [free[i], free[j]] = [free[j], free[i]];
+  }
+  return [...free, ...items.filter((o) => o.fixed)];
+}
 
 function answered(q) {
   const a = state.answers[q.id];
@@ -114,10 +138,14 @@ function choice(q, o, type, block) {
     else {
       const a = new Set(state.answers[q.id] || []);
       if (a.has(o.id)) a.delete(o.id);
+      else if (o.fixed && o.id !== 'other') { a.clear(); a.add(o.id); }
       else if (q.max && a.size >= q.max) {
         block.querySelector('.hint')?.classList.add('warn');
         return;
-      } else a.add(o.id);
+      } else {
+        q.options.filter((x) => x.fixed && x.id !== 'other').forEach((x) => a.delete(x.id));
+        a.add(o.id);
+      }
       state.answers[q.id] = [...a];
       block.querySelector('.hint')?.classList.remove('warn');
     }
@@ -150,6 +178,10 @@ function scaleRow(current, onPick, labels, name) {
 function questionBlock(q) {
   const block = el('fieldset', `q q-${q.kind}`);
   block.dataset.id = q.id;
+  if (q.kind === 'note') {
+    block.append(el('p', 'note', q.q[lang]));
+    return block;
+  }
   block.append(el('legend', null, q.q[lang]));
   if (q.hint) block.append(el('p', 'hint', q.hint[lang]));
   else if (q.max) block.append(el('p', 'hint', t.pickUpTo(q.max)));
@@ -157,7 +189,7 @@ function questionBlock(q) {
   if (q.kind === 'single' || q.kind === 'multi') {
     const list = el('div', 'choices');
     if (q.kind === 'single') list.setAttribute('role', 'radiogroup');
-    q.options.forEach((o) => list.append(choice(q, o, q.kind === 'single' ? 'radio' : 'checkbox', block)));
+    arrange(q, q.options).forEach((o) => list.append(choice(q, o, q.kind === 'single' ? 'radio' : 'checkbox', block)));
     block.append(list);
   } else if (q.kind === 'scale') {
     block.append(scaleRow(() => state.answers[q.id], (v) => { state.answers[q.id] = v; changed(block); }, null, q.q[lang]));
@@ -166,7 +198,7 @@ function questionBlock(q) {
     block.append(ends);
   } else if (q.kind === 'grid') {
     const rows = el('div', 'grid-rows');
-    q.rows.forEach((r) => {
+    arrange(q, q.rows).forEach((r) => {
       const row = el('div', 'grid-row');
       row.append(el('p', 'grid-label', r[lang]));
       const cur = () => state.answers[q.id]?.[r.id];
@@ -245,14 +277,16 @@ function changed(block, sync = true) {
 function step() {
   const i = state.step;
   const s = STEPS[i];
+  const shown = shownSteps();
+  const pos = shown.indexOf(i);
   const screen = el('main', 'screen step');
   const bar = el('div', 'progress');
   bar.setAttribute('role', 'progressbar');
   bar.setAttribute('aria-valuemin', 0);
-  bar.setAttribute('aria-valuemax', STEPS.length);
-  bar.setAttribute('aria-valuenow', i + 1);
-  STEPS.forEach((_, k) => bar.append(el('i', k < i ? 'done' : k === i ? 'now' : '')));
-  screen.append(bar, el('p', 'kicker', t.stepOf(i + 1, STEPS.length)));
+  bar.setAttribute('aria-valuemax', shown.length);
+  bar.setAttribute('aria-valuenow', pos + 1);
+  shown.forEach((_, k) => bar.append(el('i', k < pos ? 'done' : k === pos ? 'now' : '')));
+  screen.append(bar, el('p', 'kicker', t.stepOf(pos + 1, shown.length)));
   screen.append(picture(s.art));
   const h = el('h1', null, s.title[lang]);
   h.tabIndex = -1;
@@ -270,8 +304,8 @@ function step() {
   const nav = el('div', 'nav');
   const back = el('button', 'btn ghost', t.back);
   back.type = 'button';
-  back.onclick = () => { state.step -= 1; save(); show(); };
-  const last = i === STEPS.length - 1;
+  back.onclick = () => { state.step = nextStep(i, -1); save(); show(); };
+  const last = nextStep(i, 1) >= STEPS.length;
   const next = el('button', 'btn primary', last ? t.send : t.next);
   next.type = 'submit';
   nav.append(back, next);
@@ -285,7 +319,7 @@ function step() {
       return;
     }
     if (trap.value) return;
-    if (!last) { state.step += 1; save(); show(); return; }
+    if (!last) { state.step = nextStep(i, 1); save(); show(); return; }
     next.disabled = true;
     next.textContent = t.sending;
     await submit();
@@ -303,14 +337,14 @@ const motion = () => !matchMedia('(prefers-reduced-motion: reduce)').matches;
 // ---------- sending ----------
 function flatten() {
   const out = {};
-  for (const s of STEPS) for (const q of s.questions) {
-    if (!visible(q)) continue;
+  STEPS.forEach((s, i) => s.questions.forEach((q) => {
+    if (!stepVisible(i) || !visible(q) || q.kind === 'note') return;
     const a = state.answers[q.id];
-    if (a == null || a === '') continue;
+    if (a == null || a === '') return;
     if (q.kind === 'grid') for (const [r, v] of Object.entries(a)) out[`${q.id}.${r}`] = v;
     else if (Array.isArray(a)) { if (a.length) out[q.id] = a.join('|'); }
     else out[q.id] = a;
-  }
+  }));
   return out;
 }
 
