@@ -4,13 +4,17 @@ import { BEAR } from './bear-paths.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 
+// A thin stroke of the same colour closes the hairline seams between the
+// traced shapes and the card edge, which anti-aliasing leaves in terracotta.
+const fill = (v) => `fill="var(${v})" stroke="var(${v})" stroke-width="4" stroke-linejoin="round"`;
+
 export function bears({ sleeping = true } = {}) {
   const eye = sleeping
     ? '<path d="M676 670 Q694 690 716 668" fill="none" stroke="var(--brand)" stroke-width="11" stroke-linecap="round"/>'
     : '';
   return `<svg class="bears" viewBox="0 0 1024 1024" aria-hidden="true">
-    <g class="mom"><path d="${BEAR.momCream}" fill="var(--fur)"/><path d="${BEAR.momPink}" fill="var(--fur-shade)"/></g>
-    <g class="cub"><path d="${BEAR.cubCream}" fill="var(--fur)"/><path d="${BEAR.cubPink}" fill="var(--fur-shade)"/>${eye}</g>
+    <g class="mom"><path d="${BEAR.momCream}" ${fill('--fur')}/><path d="${BEAR.momPink}" ${fill('--fur-shade')}/></g>
+    <g class="cub"><path d="${BEAR.cubCream}" ${fill('--fur')}/><path d="${BEAR.cubPink}" ${fill('--fur-shade')}/>${eye}</g>
   </svg>`;
 }
 

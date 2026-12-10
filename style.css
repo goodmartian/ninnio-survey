@@ -71,7 +71,7 @@ h2 { font-size: 22px; letter-spacing: -0.015em; margin: 0; }
     var(--brand);
   aspect-ratio: 5 / 4;
 }
-.picture .bears { position: absolute; left: 0; top: -9%; width: 100%; height: auto; }
+.picture .bears { position: absolute; left: -1px; top: -9%; width: calc(100% + 2px); height: auto; }
 .picture.mini { width: 72px; aspect-ratio: 1; border-radius: 18px; margin: 0; flex: none; }
 .drawing { position: absolute; inset: 0; width: 100%; height: 100%; }
 .drawing path {
