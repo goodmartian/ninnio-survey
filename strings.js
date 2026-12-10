@@ -1,4 +1,4 @@
-// Page texts outside the questions. Language: ?lang=, then the saved choice, then the browser.
+// Page texts outside the questions. Language: ?lang=, then the saved choice, else Russian.
 export const UI = {
   en: {
     title: 'Ninnio · Parent survey',
@@ -88,9 +88,8 @@ function plural(n, one, few, many) {
 export function pickLang() {
   const q = new URLSearchParams(location.search).get('lang');
   const saved = localStorage.getItem('ninnio.lang');
-  const nav = (navigator.language || 'en').slice(0, 2);
-  const lang = q || saved || (nav === 'ru' ? 'ru' : 'en');
-  return UI[lang] ? lang : 'en';
+  const lang = q || saved || 'ru';
+  return UI[lang] ? lang : 'ru';
 }
 
 export function setLang(lang) {
