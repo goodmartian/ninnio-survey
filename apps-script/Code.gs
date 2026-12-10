@@ -55,7 +55,10 @@ function doPost(e) {
       if (h === 'lang') return String(data.lang || '').slice(0, 5);
       if (h === 'source') return String(data.source || '').slice(0, 60);
       const v = answers[h];
-      return v == null ? '' : String(v).slice(0, 4000);
+      if (v == null) return '';
+      const text = String(v).slice(0, 4000);
+      // Text that starts like a formula is stored as plain text.
+      return /^[=+\-@]/.test(text) ? "'" + text : text;
     });
     sh.appendRow(row);
     CacheService.getScriptCache().remove('stats');

@@ -371,9 +371,21 @@ function flatten() {
   return out;
 }
 
+// The answer stays in state.pending until the Sheet confirms it ({ok: true}).
+// Sending twice is safe: the script ignores an id it already has.
 async function post(payload) {
   // text/plain keeps it a simple request (no CORS preflight); Apps Script reads the body.
-  await fetch(ENDPOINT, { method: 'POST', mode: 'no-cors', body: JSON.stringify(payload) });
+  const r = await fetch(ENDPOINT, { method: 'POST', body: JSON.stringify(payload) });
+  const reply = await r.json();
+  if (!reply.ok) throw new Error(`Sheet refused the answer: ${reply.error}`);
+}
+
+let retryTimer;
+let retryDelay = 5000;
+function retryLater() {
+  clearTimeout(retryTimer);
+  retryTimer = setTimeout(flushPending, retryDelay);
+  retryDelay = Math.min(retryDelay * 2, 120000);
 }
 
 async function submit() {
@@ -388,23 +400,23 @@ async function submit() {
   state.pending = payload;
   save();
   if (!ENDPOINT) return;
-  try {
-    await post(payload);
-    state.pending = null;
-  } catch (err) {
-    console.error('Survey send failed, kept for later', err);
-  }
-  save();
+  await flushPending();
 }
 
+let sending = false;
 async function flushPending() {
-  if (!state.pending || !ENDPOINT) return;
+  if (!state.pending || !ENDPOINT || sending) return;
+  sending = true;
   try {
     await post(state.pending);
     state.pending = null;
     save();
+    document.querySelector('.thanks .lead.saved')?.replaceWith(el('p', 'lead', t.thanksText));
   } catch (err) {
-    console.error('Survey resend failed', err);
+    console.error('Survey send failed, kept on this device and retried', err);
+    retryLater();
+  } finally {
+    sending = false;
   }
 }
 addEventListener('online', flushPending);
@@ -423,7 +435,7 @@ async function thanks() {
   s.append(picture('bears'));
   const h = el('h1', null, t.thanksTitle);
   h.tabIndex = -1;
-  s.append(h, el('p', 'lead', state.pending && ENDPOINT ? t.thanksSaved : t.thanksText));
+  s.append(h, state.pending ? el('p', 'lead saved', t.thanksSaved) : el('p', 'lead', t.thanksText));
   const actions = el('div', 'actions');
   const share = el('button', 'btn primary', t.share);
   share.onclick = async () => {
