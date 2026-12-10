@@ -3,6 +3,8 @@
  * Deploy: Deploy → New deployment → Web app, Execute as: Me, Who has access: Anyone.
  * Put the web app URL into config.js (ENDPOINT) on the survey site.
  */
+// The Google Sheet that holds the answers (its id is in its URL). Empty = the Sheet this script is bound to.
+const SPREADSHEET_ID = '1BGYFUqhTld5jMl5Z5wU1Cl0cTadMonamLo0E3-36Hww';
 const SHEET = 'Answers';
 const META = ['received_at', 'id', 'lang', 'source'];
 // Answers that can hold personal text: kept in the Sheet, never in public counts.
@@ -10,7 +12,7 @@ const PRIVATE = ['country', 'story', 'more', 'email', 'talk'];
 const MAX_BODY = 20000;
 
 function sheet_() {
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const ss = SPREADSHEET_ID ? SpreadsheetApp.openById(SPREADSHEET_ID) : SpreadsheetApp.getActiveSpreadsheet();
   let sh = ss.getSheetByName(SHEET);
   if (!sh) {
     sh = ss.insertSheet(SHEET);
