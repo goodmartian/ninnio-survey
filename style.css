@@ -256,7 +256,7 @@ input:focus, textarea:focus { outline: none; border-color: var(--ink); }
 }
 
 .picture + h1, .picture + .kicker { margin-top: 20px; }
-.q-note { background: var(--ink); color: #fff; }
+fieldset.q.q-note { background: var(--ink); color: #fff; }
 .q-note .note { margin: 0; font-size: 17px; line-height: 1.5; font-weight: 500; }
 .other-text { margin-top: 8px; }
 .other-text[hidden] { display: none !important; }
